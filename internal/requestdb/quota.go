@@ -9,19 +9,27 @@ import (
 
 // QuotaSnapshots 按时间升序返回范围内的额度快照，account 为空时不限账户
 func (store *Store) QuotaSnapshots(ctx context.Context, from, to time.Time, account string) ([]QuotaSnapshot, error) {
-	query := `SELECT time, account, bucket_id, window, remaining_fraction, reset_time FROM quota_snapshots WHERE time >= ? AND time < ?`
+	query := `SELECT time, account, bucket_id, "window", remaining_fraction, reset_time FROM quota_snapshots WHERE time >= ? AND time < ?`
 	args := []any{from.UnixMilli(), to.UnixMilli()}
 	if account != "" {
 		query += ` AND account = ?`
 		args = append(args, account)
 	}
-	return store.quotaSnapshots(ctx, query+` ORDER BY time, rowid`, args...)
+	order := "rowid"
+	if store.db.Postgres() {
+		order = "seq"
+	}
+	return store.quotaSnapshots(ctx, query+` ORDER BY time, `+order, args...)
 }
 
 // LatestQuotaSnapshots 返回账户在 since 之后最近一次额度读取的全部快照
 func (store *Store) LatestQuotaSnapshots(ctx context.Context, account string, since time.Time) ([]QuotaSnapshot, error) {
-	return store.quotaSnapshots(ctx, `SELECT time, account, bucket_id, window, remaining_fraction, reset_time FROM quota_snapshots
-WHERE account = ? AND time = (SELECT MAX(time) FROM quota_snapshots WHERE account = ? AND time >= ?) ORDER BY rowid`, account, account, since.UnixMilli())
+	order := "rowid"
+	if store.db.Postgres() {
+		order = "seq"
+	}
+	return store.quotaSnapshots(ctx, `SELECT time, account, bucket_id, "window", remaining_fraction, reset_time FROM quota_snapshots
+WHERE account = ? AND time = (SELECT MAX(time) FROM quota_snapshots WHERE account = ? AND time >= ?) ORDER BY `+order, account, account, since.UnixMilli())
 }
 
 // quotaSnapshots 执行额度快照查询并读出各行

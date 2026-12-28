@@ -232,7 +232,7 @@ GET    /ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateCon
 
 - **Access and sign-in**: open `http://127.0.0.1:8017/` for the admin UI (backed by `/api/*`); loopback access requires no sign-in, while setting `ADMIN_AUTH_ENABLED=true`, `ADMIN_USERNAME` and `ADMIN_PASSWORD` enables remote sign-in
 - **Reverse proxy**: forward `Host` unchanged (`proxy_set_header Host $http_host;` in nginx) so the admin UI recognizes remote access by host and requires sign-in
-- **Settings activation**: settings saved in the UI write back to `.env`; `LISTEN`, `AUTH_DIR` and `RUNTIME_DIR` take effect after restart, all other settings on the next request
+- **Settings activation**: settings saved in the UI write back to `.env`; `LISTEN`, `AUTH_DIR`, `RUNTIME_DIR` and `POSTGRES_URI` take effect after restart, all other settings on the next request
 - **Online update**: the About section of Settings displays the latest GitHub release; upon confirmation, the app downloads the platform package through `PROXY`, replaces the binary and restarts (Docker deployments update via the image)
 
 ## Client Setup
@@ -309,6 +309,7 @@ Google rejects requests whose system prompt contains certain client identity sen
 | `API_KEY_NAMES` | Display names for API keys (`key:name`, comma separated) | empty |
 | `AUTH_DIR` | Account directory | `auth` |
 | `RUNTIME_DIR` | Runtime data directory (ledger, logs, files, media, conversations and catalogs) | `runtime` |
+| `POSTGRES_URI` | PostgreSQL connection URI; when empty, the request ledger, continuation states and state files stay local, and when set those states are stored in the PostgreSQL `antigravity2api` schema (uploaded files, media and log files stay local). Existing local data is not migrated automatically; takes effect after a restart | empty |
 | `HIDE_DOCK_ICON` | macOS desktop app shows its icon only in the menu bar, not in the Dock | `false` |
 | `CLIENT_VERSION` | Official Antigravity client version presented to upstream: `2.39.0` or `2.38.0` | `2.39.0` |
 | `PROXY` | Global HTTP, HTTPS or SOCKS5 proxy (comma separated for a pool) | empty |
@@ -360,6 +361,10 @@ Google rejects requests whose system prompt contains certain client identity sen
 
 Process environment variables override the same keys in `.env`.
 
+### Data Storage
+
+By default, the request ledger, continuation states and account/runtime state are stored in SQLite databases and files under `RUNTIME_DIR` and `AUTH_DIR`. With `POSTGRES_URI` set, the request ledger (including its logs table), `states` continuation state and those state files are stored in the PostgreSQL `antigravity2api` schema; Files API uploads, generated media, log files and official client data remain in local directories. Switching storage does not migrate existing data automatically, and the setting takes effect after a restart; passwords are masked when shown in Settings.
+
 ## Command Line
 
 | Command | Purpose |
@@ -370,7 +375,7 @@ Process environment variables override the same keys in `.env`.
 | `switch <email>` | Switch the local official client to that account of the account store |
 | `accounts` | Read the account directory and list accounts, plans, enabled state and time added |
 | `status` | Show the state of the running service and each account |
-| `health` | Check that the running service answers; used by the Docker health check |
+| `health` | Check that the running service and its databases answer; used by the Docker health check |
 | `version` | Print the program version |
 
 - `login` flags: defaults to browser sign-in; `--code` signs in with a pasted authorization code; `--remote <address> --token <token>` uploads to a remote service (combinable with `--code`); `--proxy <URL>` sets the sign-in proxy and binds it to the account (`direct` for no proxy, combinable with other flags); `--cloud --provider <name>` signs in locally with Continue with Google Cloud enterprise WIF (cannot combine with `--code` or `--remote`)
